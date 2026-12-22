@@ -14,6 +14,7 @@ const state = {
   reports: [],     // 今日报告
   history: [],     // 历史报告
   overview: null,
+  limitStats: null, // 涨跌停统计
   marketMd: '',
   generating: false,
   webhook: null,
@@ -45,7 +46,7 @@ async function initApp() {
   state.webhook = lsGet(LS_KEYS.webhook, null)
   document.getElementById('webhook-input').value = (state.webhook && state.webhook.url) || ''
   document.getElementById('push-daily-check').checked = !!(state.webhook && state.webhook.daily)
-  await Promise.all([loadModels(), refreshMarketOverview()])
+  await Promise.all([loadModels(), refreshMarketOverview(), refreshLimitStats()])
   renderAll()
 }
 
@@ -116,6 +117,24 @@ async function refreshMarketOverview() {
   } catch (e) { console.error('大盘数据失败', e) }
 }
 
+/* ============ 涨跌停统计 ============ */
+async function refreshLimitStats() {
+  try {
+    state.limitStats = await fetchLimitStats()
+    renderLimitBoard()
+  } catch (e) {
+    console.error('涨跌停数据失败', e)
+    const box = document.getElementById('limit-board')
+    if (box) box.innerHTML = ''
+  }
+}
+
+function renderLimitBoard() {
+  const box = document.getElementById('limit-board')
+  if (!box) return
+  box.innerHTML = state.limitStats ? renderLimitCard(state.limitStats) : ''
+}
+
 /* ============ 生成今日简报 ============ */
 async function generateDaily() {
   if (state.generating) return
@@ -136,6 +155,14 @@ async function generateDaily() {
         指数: (state.overview.indices || []).map(i => `${i.name} 收${i.close} ${i.chg > 0 ? '+' : ''}${i.chg}%`),
         领涨板块: (state.overview.topSectors || []).map(s => `${s.name} ${s.chg}%`),
         领跌板块: (state.overview.bottomSectors || []).map(s => `${s.name} ${s.chg}%`),
+      }
+      // 补充涨跌停情绪数据（连板高度是市场情绪的核心指标）
+      if (state.limitStats) {
+        const ls = state.limitStats
+        const maxBoard = ls.ztByLianban.length ? ls.ztByLianban[ls.ztByLianban.length - 1].boards : 0
+        compactOverview.涨停跌停 = `涨停${ls.ztCount}家 / 跌停${ls.dtCount}家 / 最高${maxBoard}板`
+        compactOverview.连板梯队 = ls.ztByLianban.filter(x => x.boards >= 2).map(x => `${x.boards}板${x.count}家`).join('、') || '无连板'
+        compactOverview.涨停板块 = ls.ztSectors.slice(0, 5).map(s => `${s.name}${s.count}家`).join('、')
       }
       state.marketMd = await analyzeMarket(state.modelId, compactOverview)
       if (!state.marketMd) state.marketMd = '## 大盘复盘\n今日复盘生成失败，请稍后重试。'

@@ -174,6 +174,131 @@ async function resolveCode(raw) {
   return null
 }
 
+/* ============ 涨跌停统计 ============ */
+
+const EM_ZT = 'https://push2ex.eastmoney.com'
+const EM_ZT_UT = '7eea3edcaed734bea9cbfc24409ed989'
+
+/**
+ * 东财涨跌停池的 hybk 字段被截断为 4 个汉字（如「汽车零部」实为「汽车零部件」）。
+ * 此表把常见截断名还原为完整行业名。
+ */
+const SECTOR_FULL_NAME = {
+  '汽车零部': '汽车零部件', '房地产开': '房地产开发', '房地产服': '房地产服务',
+  '旅游及景': '旅游及景区', '调味发酵': '调味发酵品', '计算机设': '计算机设备',
+  '家电零部': '家电零部件', '炼化及贸': '炼化及贸易', '金属新材': '金属新材料',
+  '其他电源': '其他电源设备', '军工电子': '军工电子', '通用设备': '通用设备',
+  '化学制药': '化学制药', '休闲食品': '休闲食品', '农化制品': '农化制品',
+  '装修装饰': '装修装饰', '家居用品': '家居用品', '铁路公路': '铁路公路',
+  'IT服务Ⅱ': 'IT服务Ⅱ', '半导体': '半导体', '橡胶': '橡胶', '电池': '电池',
+  '燃气Ⅱ': '燃气Ⅱ', '化学制剂': '化学制剂', '消费电子': '消费电子',
+  '通信设备': '通信设备', '白色家电': '白色家电', '酒店餐饮': '酒店餐饮',
+  '软件开发': '软件开发', '化学原料': '化学原料', '互联网服': '互联网服务',
+  '电子元件': '电子元件', '光学光电子': '光学光电子', '医疗器械': '医疗器械',
+  '医疗服务': '医疗服务', '生物制品': '生物制品', '中药': '中药',
+  '食品加工': '食品加工', '饮料乳品': '饮料乳品', '酿酒行业': '酿酒行业',
+  '电力行业': '电力行业', '煤炭开采': '煤炭开采', '石油开采': '石油开采',
+  '钢铁行业': '钢铁行业', '有色金属': '有色金属', '小金属': '小金属',
+  '贵金属': '贵金属', '工程机械': '工程机械', '专用设备': '专用设备',
+  '电气设备': '电气设备', '电网设备': '电网设备', '电机': '电机',
+  '航空机场': '航空机场', '航运港口': '航运港口', '物流行业': '物流行业',
+  '银行': '银行', '证券': '证券', '保险': '保险', '多元金融': '多元金融',
+  '房地产开发': '房地产开发', '房地产服务': '房地产服务',
+}
+
+/** 还原被截断的行业名 */
+function fullSectorName(name) {
+  if (!name) return '其他'
+  return SECTOR_FULL_NAME[name] || name
+}
+
+/** 今日 YYYYMMDD */
+function todayCompact() {
+  const d = new Date()
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 涨停池原始数据（含连板数、行业、封板时间等） */
+async function fetchZTPool() {
+  const res = await fetchJson(`${EM_ZT}/getTopicZTPool/api`, {
+    ut: EM_ZT_UT, dpt: 'wz.ztzt', Pageindex: 0, pagesize: 300,
+    sort: 'fbt:asc', date: todayCompact(),
+  })
+  if (!res || !res.data) return null
+  return res.data
+}
+
+/** 跌停池原始数据 */
+async function fetchDTPool() {
+  const res = await fetchJson(`${EM_ZT}/getTopicDTPool/api`, {
+    ut: EM_ZT_UT, dpt: 'wz.ztzt', Pageindex: 0, pagesize: 300,
+    sort: 'fund:asc', date: todayCompact(),
+  })
+  if (!res || !res.data) return null
+  return res.data
+}
+
+/**
+ * 涨跌停全景统计
+ * 返回 { ztCount, dtCount, ztByLianban, dtByLianban, ztSectors, dtSectors, ztTop, dtTop, zttj }
+ */
+async function fetchLimitStats() {
+  const [zt, dt] = await Promise.all([fetchZTPool().catch(() => null), fetchDTPool().catch(() => null)])
+  if (!zt && !dt) throw new Error('涨跌停数据获取失败（东财池接口不可达）')
+
+  const ztPool = (zt && zt.pool) || []
+  const dtPool = (dt && dt.pool) || []
+
+  // 按连板数分组（lbc 字段）
+  const groupByLianban = pool => {
+    const map = {}
+    for (const s of pool) {
+      const n = s.lbc || 1
+      map[n] = (map[n] || 0) + 1
+    }
+    return Object.entries(map)
+      .map(([boards, count]) => ({ boards: +boards, count }))
+      .sort((a, b) => a.boards - b.boards)
+  }
+
+  // 按行业板块分组
+  const groupBySector = pool => {
+    const map = {}
+    for (const s of pool) {
+      const key = fullSectorName(s.hybk)
+      map[key] = (map[key] || 0) + 1
+    }
+    return Object.entries(map)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+  }
+
+  // 连板高度排行（最高板在前，同板按封单额）
+  const topByBoards = pool => [...pool]
+    .sort((a, b) => (b.lbc || 1) - (a.lbc || 1) || (b.fund || 0) - (a.fund || 0))
+    .slice(0, 8)
+    .map(s => ({
+      code: s.c, name: s.n, boards: s.lbc || 1,
+      sector: fullSectorName(s.hybk), fund: s.fund || 0,
+      firstTime: s.fbt ? String(s.fbt).padStart(6, '0').replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2') : '--',
+    }))
+
+  return {
+    ztCount: zt ? zt.tc : ztPool.length,
+    dtCount: dt ? dt.tc : dtPool.length,
+    ztByLianban: groupByLianban(ztPool),
+    dtByLianban: groupByLianban(dtPool),
+    ztSectors: groupBySector(ztPool),
+    dtSectors: groupBySector(dtPool),
+    ztTop: topByBoards(ztPool),
+    dtTop: [...dtPool].sort((a, b) => (a.fund || 0) - (b.fund || 0)).slice(0, 8)
+      .map(s => ({ code: s.c, name: s.n, boards: s.lbc || 1, sector: fullSectorName(s.hybk), fund: s.fund || 0, days: s.zbc || 0 })),
+    // 周期统计（近 N 日涨停/跌停家数）
+    zttj: (zt && zt.zttj) || null,
+  }
+}
+
 /* ============ 工具函数 ============ */
 
 /** 东财 push2 接口：优先 fetch+CORS，失败回退 JSONP */

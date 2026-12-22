@@ -176,7 +176,50 @@ async function analyzeStock(code) {
   }
 }
 
-function buildMarkdown(results, overview) {
+/* ---------- 涨跌停统计 ---------- */
+
+const EM_ZT = 'https://push2ex.eastmoney.com'
+const EM_ZT_UT = '7eea3edcaed734bea9cbfc24409ed989'
+
+function todayCompact() {
+  const d = new Date(Date.now() + 8 * 3600e3)
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+async function fetchLimitStats() {
+  const date = todayCompact()
+  const [zt, dt] = await Promise.all([
+    getJson(`${EM_ZT}/getTopicZTPool/api?ut=${EM_ZT_UT}&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=fbt:asc&date=${date}`).catch(() => null),
+    getJson(`${EM_ZT}/getTopicDTPool/api?ut=${EM_ZT_UT}&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=fund:asc&date=${date}`).catch(() => null),
+  ])
+  const ztPool = (zt && zt.data && zt.data.pool) || []
+  const dtPool = (dt && dt.data && dt.data.pool) || []
+  if (!ztPool.length && !dtPool.length) return null
+
+  const byBoards = pool => {
+    const m = {}
+    for (const s of pool) { const n = s.lbc || 1; m[n] = (m[n] || 0) + 1 }
+    return Object.entries(m).map(([b, c]) => `${b}板${c}家`).join('、')
+  }
+  const bySector = pool => {
+    const m = {}
+    for (const s of pool) { const k = s.hybk || '其他'; m[k] = (m[k] || 0) + 1 }
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, c]) => `${k}${c}家`).join('、')
+  }
+  const top = [...ztPool].sort((a, b) => (b.lbc || 1) - (a.lbc || 1)).slice(0, 5)
+    .map(s => `${s.n}(${s.lbc || 1}板·${s.hybk || '--'})`).join('、')
+
+  return {
+    ztCount: zt && zt.data ? zt.data.tc : ztPool.length,
+    dtCount: dt && dt.data ? dt.data.tc : dtPool.length,
+    maxBoard: ztPool.length ? Math.max(...ztPool.map(s => s.lbc || 1)) : 0,
+    ztBoards: byBoards(ztPool), dtBoards: byBoards(dtPool),
+    ztSectors: bySector(ztPool), dtSectors: bySector(dtPool),
+    top,
+  }
+}
+
+function buildMarkdown(results, overview, limits) {
   const L = []
   const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)
   L.push(`**📊 AI股票简报 · ${today}**`)
@@ -188,6 +231,19 @@ function buildMarkdown(results, overview) {
   }
   L.push(`> 领涨：${overview.top.map(s => `${s.f14} ${pct(s.f3)}`).join('、')}`)
   L.push(`> 领跌：${overview.bottom.map(s => `${s.f14} ${pct(s.f3)}`).join('、')}`)
+
+  // 涨跌停
+  if (limits) {
+    L.push('')
+    L.push(`**涨跌停情绪**`)
+    L.push(`> 涨停 ${limits.ztCount} 家 ｜ 跌停 ${limits.dtCount} 家 ｜ 最高 ${limits.maxBoard} 板`)
+    if (limits.ztBoards) L.push(`> 涨停梯队：${limits.ztBoards}`)
+    if (limits.ztSectors) L.push(`> 涨停板块：${limits.ztSectors}`)
+    if (limits.top) L.push(`> 连板龙头：${limits.top}`)
+    if (limits.dtBoards) L.push(`> 跌停梯队：${limits.dtBoards}`)
+    if (limits.dtSectors) L.push(`> 跌停板块：${limits.dtSectors}`)
+  }
+
   // 个股
   for (const r of results) {
     const tag = r.verdict === '买入' ? '🟥买入' : r.verdict === '卖出' ? '🟩卖出' : '🟨观望'
@@ -221,6 +277,8 @@ async function main() {
   console.log(`自选股: ${watchlist.join(', ')}`)
   const overview = await fetchMarketOverview()
   console.log('大盘数据已获取')
+  const limits = await fetchLimitStats()
+  console.log(limits ? `涨跌停：涨停 ${limits.ztCount} / 跌停 ${limits.dtCount} / 最高 ${limits.maxBoard} 板` : '涨跌停数据不可用')
   const results = []
   for (const code of watchlist) {
     try {
@@ -232,7 +290,7 @@ async function main() {
     }
     await sleep(400) // 限速保护
   }
-  const md = buildMarkdown(results, overview)
+  const md = buildMarkdown(results, overview, limits)
   console.log('\n===== 简报内容 =====\n' + md + '\n====================\n')
   await pushWechat(md, webhook)
   console.log('✅ 完成')

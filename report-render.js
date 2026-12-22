@@ -125,3 +125,107 @@ function renderSimpleMd(md) {
   h = h.replace(/\n/g, '<br>')
   return `<p>${h}</p>`
 }
+
+/* ============ 涨跌停全景 ============ */
+
+/** 涨停/跌停总览数字 */
+function renderLimitSummary(s) {
+  return `
+  <div class="limit-hero">
+    <div class="lh-block up-block">
+      <div class="lh-count">${s.ztCount}</div>
+      <div class="lh-label">涨停家数</div>
+    </div>
+    <div class="lh-divider"></div>
+    <div class="lh-block down-block">
+      <div class="lh-count">${s.dtCount}</div>
+      <div class="lh-label">跌停家数</div>
+    </div>
+    <div class="lh-divider"></div>
+    <div class="lh-block">
+      <div class="lh-count">${s.ztByLianban.filter(x => x.boards >= 2).reduce((a, b) => a + b.count, 0)}</div>
+      <div class="lh-label">连板数</div>
+    </div>
+    <div class="lh-divider"></div>
+    <div class="lh-block">
+      <div class="lh-count">${s.ztByLianban.length ? s.ztByLianban[s.ztByLianban.length - 1].boards : 0}</div>
+      <div class="lh-label">最高板</div>
+    </div>
+  </div>`
+}
+
+/** 连板梯队（N板 → 家数） */
+function renderLianbanDist(byLianban, kind) {
+  if (!byLianban.length) return '<div class="wl-empty">无数据</div>'
+  const max = Math.max(...byLianban.map(x => x.count))
+  return `<div class="lianban-bars">` + byLianban.map(x => `
+    <div class="lb-row">
+      <span class="lb-label">${x.boards}板</span>
+      <span class="lb-track">
+        <span class="lb-fill ${kind}" style="width:${Math.max(6, x.count / max * 100)}%"></span>
+      </span>
+      <span class="lb-count">${x.count}家</span>
+    </div>`).join('') + `</div>`
+}
+
+/** 板块分布（涨停/跌停按行业聚合） */
+function renderSectorDist(sectors, kind) {
+  if (!sectors.length) return '<div class="wl-empty">无数据</div>'
+  const max = Math.max(...sectors.map(x => x.count))
+  return `<div class="sector-dist">` + sectors.map(s => `
+    <div class="sd-row" title="${esc(s.name)}（${s.count}家）">
+      <span class="sd-name">${esc(s.name)}</span>
+      <span class="sd-track"><span class="lb-fill ${kind}" style="width:${Math.max(8, s.count / max * 100)}%"></span></span>
+      <span class="sd-count">${s.count}</span>
+    </div>`).join('') + `</div>`
+}
+
+/** 连板梯队个股明细 */
+function renderLianbanStocks(list, kind) {
+  if (!list.length) return '<div class="wl-empty">无数据</div>'
+  return `<div class="lb-stocks">` + list.map(s => `
+    <div class="lbs-item" title="${esc(s.name)}（${esc(s.code)}）· ${esc(s.sector)}">
+      <span class="lbs-badge ${kind}">${s.boards}板</span>
+      <span class="lbs-name">${esc(s.name)}</span>
+      <small class="lbs-code">${esc(s.code)}</small>
+      <span class="lbs-sector" title="${esc(s.sector)}">${esc(s.sector)}</span>
+    </div>`).join('') + `</div>`
+}
+
+/** 完整涨跌停统计卡 */
+function renderLimitCard(s) {
+  return `
+  <div class="limit-card">
+    ${renderLimitSummary(s)}
+    <div class="limit-grid">
+      <div class="limit-col">
+        <h4 class="up-text">🔴 涨停连板梯队</h4>
+        ${renderLianbanDist(s.ztByLianban, 'up-fill')}
+      </div>
+      <div class="limit-col">
+        <h4 class="down-text">🟢 跌停连板梯队</h4>
+        ${renderLianbanDist(s.dtByLianban, 'down-fill')}
+      </div>
+    </div>
+    <div class="limit-grid">
+      <div class="limit-col">
+        <h4 class="up-text">🔴 涨停板块分布</h4>
+        ${renderSectorDist(s.ztSectors, 'up-fill')}
+      </div>
+      <div class="limit-col">
+        <h4 class="down-text">🟢 跌停板块分布</h4>
+        ${renderSectorDist(s.dtSectors, 'down-fill')}
+      </div>
+    </div>
+    <div class="limit-grid">
+      <div class="limit-col">
+        <h4 class="up-text">🔴 连板龙头</h4>
+        ${renderLianbanStocks(s.ztTop, 'up')}
+      </div>
+      <div class="limit-col">
+        <h4 class="down-text">🟢 跌停个股</h4>
+        ${renderLianbanStocks(s.dtTop, 'down')}
+      </div>
+    </div>
+  </div>`
+}

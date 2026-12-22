@@ -112,7 +112,7 @@ input:focus, select:focus { border-color: var(--primary); }
   padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 10;
 }
-.brand { font-weight: 700; font-size: 17px; }
+.brand { font-weight: 700; font-size: 17px; white-space: nowrap; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .user-chip { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .user-chip img { width: 26px; height: 26px; border-radius: 50%; }
@@ -148,6 +148,66 @@ input:focus, select:focus { border-color: var(--primary); }
 .sector-row {
   display: flex; justify-content: space-between; padding: 5px 10px;
   border-radius: 6px; font-size: 13px; margin-bottom: 3px; background: var(--bg);
+}
+
+/* ---------- 涨跌停全景 ---------- */
+.limit-card { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+.limit-hero {
+  display: flex; align-items: center; justify-content: space-around;
+  background: var(--bg); border-radius: 12px; padding: 16px 8px; margin-bottom: 16px;
+  flex-wrap: wrap; gap: 8px;
+}
+.lh-block { text-align: center; min-width: 70px; }
+.lh-count { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.lh-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.lh-divider { width: 1px; height: 32px; background: var(--border); }
+.up-block .lh-count { color: var(--buy); }
+.down-block .lh-count { color: var(--sell); }
+
+.limit-grid { display: flex; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.limit-col { flex: 1; min-width: 260px; }
+.limit-col h4 { font-size: 13px; margin-bottom: 10px; }
+
+/* 连板梯队条 */
+.lianban-bars { display: flex; flex-direction: column; gap: 6px; }
+.lb-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.lb-label { width: 34px; color: var(--muted); flex-shrink: 0; }
+.lb-track { flex: 1; height: 14px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.lb-fill { display: block; height: 100%; border-radius: 4px; transition: width .4s ease; }
+.lb-fill.up-fill { background: linear-gradient(90deg, var(--buy), #ff8a95); }
+.lb-fill.down-fill { background: linear-gradient(90deg, var(--sell), #6fe3b4); }
+.lb-count { width: 36px; text-align: right; flex-shrink: 0; color: var(--text); }
+
+/* 板块分布 */
+.sector-dist { display: flex; flex-direction: column; gap: 6px; }
+.sd-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.sd-name {
+  width: 96px; color: var(--muted); flex-shrink: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sd-track { flex: 1; height: 12px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.sd-count { width: 24px; text-align: right; flex-shrink: 0; }
+
+/* 连板个股 */
+.lb-stocks { display: flex; flex-direction: column; gap: 4px; }
+.lbs-item {
+  display: flex; align-items: center; gap: 8px; font-size: 12px;
+  padding: 5px 8px; border-radius: 6px; background: var(--bg);
+}
+.lbs-badge {
+  font-size: 10px; font-weight: 700; color: #fff; border-radius: 3px;
+  padding: 1px 5px; flex-shrink: 0;
+}
+.lbs-badge.up { background: var(--buy); }
+.lbs-badge.down { background: var(--sell); }
+.lbs-name { font-weight: 600; flex-shrink: 0; }
+.lbs-code { color: var(--muted); font-size: 10px; flex-shrink: 0; }
+.lbs-sector {
+  margin-left: auto; font-size: 10px; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1px 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px;
 }
 
 /* ---------- Tabs ---------- */
@@ -253,10 +313,26 @@ input:focus, select:focus { border-color: var(--primary); }
 }
 .toast.show { opacity: .95; transform: translateX(-50%) translateY(0); }
 
+@media (max-width: 720px) {
+  .limit-grid { flex-direction: column; gap: 12px; }
+  .limit-col { min-width: 100%; }
+  .lh-count { font-size: 22px; }
+  .sd-name { width: 88px; }
+  .lbs-sector { max-width: 90px; }
+  .limit-hero { gap: 4px; padding: 14px 4px; }
+  .lh-block { min-width: 62px; }
+  .lh-divider { height: 26px; }
+}
+
 @media (max-width: 640px) {
   .sector-board { flex-direction: column; }
   .add-row input { width: 120px; }
   .topbar { padding: 12px 14px; }
+  .brand { font-size: 15px; }
+  .top-actions { gap: 6px; }
+  #model-select { max-width: 110px; font-size: 12px; padding: 7px 8px; }
   .user-chip { display: none; }
   .score-row { flex-direction: column; align-items: flex-start; }
+  #view-app { padding: 12px 12px 32px; }
+  .panel { padding: 14px; }
 }

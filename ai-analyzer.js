@@ -66,12 +66,15 @@ async function analyzeStock(modelId, ctx) {
 /** 大盘复盘分析（输出 markdown 文本） */
 async function analyzeMarket(modelId, overview) {
   const system = [
-    '你是专业的A股大盘策略分析师。基于当日指数与板块数据，写一段大盘复盘。',
+    '你是专业的A股大盘策略分析师。基于当日指数、板块与涨跌停数据，写一段大盘复盘。',
     '直接输出 markdown 文本（不要 JSON、不要代码块），结构：',
-    '## 大盘复盘\n一段总述（指数表现、市场宽度、情绪冷暖）\n## 板块脉络\n领涨领跌板块点评两三句\n## 明日关注\n两三句操作建议（谨慎措辞）',
-    '全文控制在300字内。',
+    '## 大盘复盘\n一段总述（指数表现、市场宽度、情绪冷暖）',
+    '## 涨跌停与连板\n用涨跌停家数、最高连板高度、连板梯队、涨停板块分布，判断市场情绪强度（是打板氛围还是退潮期）',
+    '## 板块脉络\n领涨领跌板块点评两三句',
+    '## 明日关注\n两三句操作建议（谨慎措辞）',
+    '全文控制在400字内。连板高度是短线情绪最核心的指标，务必点明。',
   ].join('\n')
-  const raw = await chatComplete(modelId, system, JSON.stringify(overview), { temperature: 0.6 })
+  const raw = await chatComplete(modelId, system, JSON.stringify(overview, null, 2), { temperature: 0.6 })
   return raw.trim()
 }
 
