@@ -1,0 +1,38 @@
+# AI股票简报 · GitHub Actions 每日定时推送
+
+# 每个 A 股交易日 15:05（北京时间）自动生成简报并推送到企微群
+name: Daily Stock Brief
+
+on:
+  schedule:
+    - cron: '5 7 * * 1-5'   # UTC 07:05 = 北京时间 15:05，周一至周五
+  workflow_dispatch:           # 支持手动触发
+
+jobs:
+  push-brief:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 判断今天是否 A 股交易日
+        id: trading-day
+        run: |
+          # 简易休市判断：周末直接跳过（法定节假日由东财接口当日无数据兜底）
+          DOW=$(date -u -d "+8 hours" +%u)
+          if [ "$DOW" = "6" ] || [ "$DOW" = "7" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 生成简报并推送
+        if: steps.trading-day.outputs.skip == 'false'
+        run: node scripts/push-daily.mjs
+        env:
+          WATCHLIST: ${{ secrets.WATCHLIST }}              # 如: 600519,300750,000858
+          WECHAT_WEBHOOK_URL: ${{ secrets.WECHAT_WEBHOOK_URL }}
+
+      - name: 失败通知
+        if: failure()
+        run: echo "::error::每日简报生成失败，请检查 secrets 配置（WATCHLIST / WECHAT_WEBHOOK_URL）"

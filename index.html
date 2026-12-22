@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI股票简报 · 每日决策仪表盘</title>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script src="cloud-config.js"></script>
+<script src="market-data.js"></script>
+<script src="indicators.js"></script>
+<script src="ai-analyzer.js"></script>
+<script src="report-render.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ 应用视图（免登录直接使用） ============ -->
+<div id="view-app" class="view">
+  <header class="topbar">
+    <div class="brand">📈 AI股票简报</div>
+    <div class="top-actions">
+      <select id="model-select" title="AI模型"></select>
+      <button id="theme-toggle" class="icon-btn" title="切换深浅主题">🌙</button>
+    </div>
+  </header>
+
+  <!-- 今日盘面 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>今日盘面</h2>
+      <span class="muted" id="market-date"></span>
+    </div>
+    <div id="indices-bar"></div>
+    <div id="sector-board"></div>
+  </section>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="page-daily">⚡ 今日简报</button>
+    <button class="tab-btn" data-tab="page-history">🗂 历史报告</button>
+    <button class="tab-btn" data-tab="page-settings">⚙️ 推送设置</button>
+  </div>
+
+  <!-- Tab: 今日简报 -->
+  <div id="page-daily" class="tab-page">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>自选股 <small class="muted" id="wl-count"></small></h2>
+        <div class="add-row">
+          <input id="stock-input" placeholder="输入6位代码，如 600519">
+          <button id="add-stock-btn" class="btn btn-primary btn-sm">＋添加</button>
+        </div>
+      </div>
+      <div id="watchlist-items"></div>
+      <div class="gen-row">
+        <button id="generate-btn" class="btn btn-generate" disabled>⚡ 生成今日简报</button>
+      </div>
+      <div id="progress-bar" class="hidden">
+        <div class="spinner"></div>
+        <span id="progress-text">准备中…</span>
+      </div>
+    </section>
+
+    <div id="market-md"></div>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>决策仪表盘 <small class="muted" id="report-count"></small></h2>
+      </div>
+      <div id="report-list"></div>
+    </section>
+  </div>
+
+  <!-- Tab: 历史 -->
+  <div id="page-history" class="tab-page hidden">
+    <section class="panel">
+      <div class="panel-head"><h2>历史报告</h2></div>
+      <div id="history-list"></div>
+    </section>
+  </div>
+
+  <!-- Tab: 设置 -->
+  <div id="page-settings" class="tab-page hidden">
+    <section class="panel">
+      <div class="panel-head"><h2>企微群推送</h2></div>
+      <p class="muted">在企微群 → 右键 → 添加群机器人，复制 Webhook 地址填入下方。生成简报时自动同步到群里。</p>
+      <div class="webhook-row">
+        <input id="webhook-input" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…">
+        <button id="webhook-test-btn" class="btn btn-ghost btn-sm">发测试消息</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="push-daily-check">
+        生成简报后自动推送到企微群
+      </label>
+      <button id="webhook-save-btn" class="btn btn-primary">保存设置</button>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>关于</h2></div>
+      <p class="muted">行情数据：东方财富公开接口 · AI：WorkBuddy 云服务（免密钥）<br>
+      自选股与历史报告保存在本浏览器，无需登录即可使用。<br>
+      本工具仅供学习与投研参考，不构成任何投资建议。</p>
+    </section>
+  </div>
+
+  <footer class="footer">AI股票简报 · 数据仅供学习参考，不构成投资建议</footer>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
