@@ -135,6 +135,20 @@ function renderLimitBoard() {
   box.innerHTML = state.limitStats ? renderLimitCard(state.limitStats) : ''
 }
 
+/** 涨跌停名单展开/收起（事件委托） */
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.lbs-toggle')
+  if (!btn) return
+  const key = btn.dataset.toggle
+  const list = document.getElementById('lb-list-' + key)
+  if (!list) return
+  const extras = list.querySelectorAll('.lbs-extra')
+  const showing = extras.length && !extras[0].classList.contains('hidden')
+  extras.forEach(el => el.classList.toggle('hidden', showing))
+  const total = list.children.length
+  btn.textContent = showing ? `展开全部 ${total} 只 ▾` : `收起 ▴`
+})
+
 /* ============ 生成今日简报 ============ */
 async function generateDaily() {
   if (state.generating) return

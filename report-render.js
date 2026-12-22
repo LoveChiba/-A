@@ -180,16 +180,23 @@ function renderSectorDist(sectors, kind) {
     </div>`).join('') + `</div>`
 }
 
-/** 连板梯队个股明细 */
-function renderLianbanStocks(list, kind) {
+/** 连板梯队个股明细（完整名单，超过 8 只折叠） */
+function renderLianbanStocks(list, kind, key) {
   if (!list.length) return '<div class="wl-empty">无数据</div>'
-  return `<div class="lb-stocks">` + list.map(s => `
-    <div class="lbs-item" title="${esc(s.name)}（${esc(s.code)}）· ${esc(s.sector)}">
+  const COLLAPSE = 8
+  const needFold = list.length > COLLAPSE
+  const items = list.map((s, i) => `
+    <div class="lbs-item${needFold && i >= COLLAPSE ? ' lbs-extra hidden' : ''}" title="${esc(s.name)}（${esc(s.code)}）· ${esc(s.sector)}${s.firstTime && s.firstTime !== '--' ? ' · 首封 ' + s.firstTime : ''}">
       <span class="lbs-badge ${kind}">${s.boards}板</span>
       <span class="lbs-name">${esc(s.name)}</span>
       <small class="lbs-code">${esc(s.code)}</small>
       <span class="lbs-sector" title="${esc(s.sector)}">${esc(s.sector)}</span>
-    </div>`).join('') + `</div>`
+      ${s.firstTime && s.firstTime !== '--' ? `<span class="lbs-time">${s.firstTime}</span>` : ''}
+    </div>`).join('')
+  const btn = needFold
+    ? `<button class="lbs-toggle" data-toggle="${key}">展开全部 ${list.length} 只 ▾</button>`
+    : ''
+  return `<div class="lb-stocks" id="lb-list-${key}">${items}</div>${btn}`
 }
 
 /** 完整涨跌停统计卡 */
@@ -219,12 +226,12 @@ function renderLimitCard(s) {
     </div>
     <div class="limit-grid">
       <div class="limit-col">
-        <h4 class="up-text">🔴 连板龙头</h4>
-        ${renderLianbanStocks(s.ztTop, 'up')}
+        <h4 class="up-text">🔴 涨停全名单（${s.ztTop.length}）</h4>
+        ${renderLianbanStocks(s.ztTop, 'up', 'zt')}
       </div>
       <div class="limit-col">
-        <h4 class="down-text">🟢 跌停个股</h4>
-        ${renderLianbanStocks(s.dtTop, 'down')}
+        <h4 class="down-text">🟢 跌停全名单（${s.dtTop.length}）</h4>
+        ${renderLianbanStocks(s.dtTop, 'down', 'dt')}
       </div>
     </div>
   </div>`

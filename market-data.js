@@ -274,10 +274,9 @@ async function fetchLimitStats() {
       .slice(0, 8)
   }
 
-  // 连板高度排行（最高板在前，同板按封单额）
+  // 连板梯队完整名单（最高板在前，同板按封单额）——不截断，前端折叠展示
   const topByBoards = pool => [...pool]
     .sort((a, b) => (b.lbc || 1) - (a.lbc || 1) || (b.fund || 0) - (a.fund || 0))
-    .slice(0, 8)
     .map(s => ({
       code: s.c, name: s.n, boards: s.lbc || 1,
       sector: fullSectorName(s.hybk), fund: s.fund || 0,
@@ -292,7 +291,7 @@ async function fetchLimitStats() {
     ztSectors: groupBySector(ztPool),
     dtSectors: groupBySector(dtPool),
     ztTop: topByBoards(ztPool),
-    dtTop: [...dtPool].sort((a, b) => (a.fund || 0) - (b.fund || 0)).slice(0, 8)
+    dtTop: [...dtPool].sort((a, b) => (b.lbc || 1) - (a.lbc || 1) || (b.fund || 0) - (a.fund || 0))
       .map(s => ({ code: s.c, name: s.n, boards: s.lbc || 1, sector: fullSectorName(s.hybk), fund: s.fund || 0, days: s.zbc || 0 })),
     // 周期统计（近 N 日涨停/跌停家数）
     zttj: (zt && zt.zttj) || null,
